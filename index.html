@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Little Wending — a living village</title>
+<meta name="description" content="A small English village of people with their own lives, memories and rumours. It carries on without you." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M8 30 32 10l24 20v26H8z' fill='%23b5563f'/><rect x='26' y='38' width='12' height='18' fill='%23f4ead2'/></svg>" />
+<style>
+  :root { --ink: #2f241a; --paper: #fbf5e8; --paper2: #f3e7cf; --line: #d8c6a2; --accent: #b5563f; --moss: #4f6d3a; --muted: #7d6a55; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2b3a2a; color: var(--ink); font-family: "Trebuchet MS", "Gill Sans", system-ui, sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+  .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  .chip { pointer-events: auto; background: rgba(251,245,232,.94); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }
+  .chip b { font-family: Georgia, serif; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 12px; }
+  button:hover { background: #fff; } button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; border-color: #8f3f2c; }
+  .spacer { flex: 1; }
+  @media (max-width: 600px) { .lbl { display: none; } #weather { display: none; } .chip { padding: 6px 10px; } }
+  .sheet { position: fixed; right: 10px; top: 56px; bottom: 10px; width: min(420px, calc(100% - 20px)); background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.35); display: none; flex-direction: column; overflow: hidden; }
+  .sheet.open { display: flex; }
+  @media (max-width: 700px) { .sheet { left: 6px; right: 6px; width: auto; top: auto; height: 62vh; bottom: max(6px, env(safe-area-inset-bottom)); } }
+  .sheet header { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--paper2); }
+  .sheet header h2 { margin: 0; font-family: Georgia, serif; font-size: 20px; }
+  .sheet header small { color: var(--muted); display: block; }
+  .sheet header .x { margin-left: auto; }
+  .body { padding: 12px 14px; overflow-y: auto; flex: 1; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tabs button.on { background: var(--moss); color: #fff; border-color: #3c5a2c; }
+  .entry { border-bottom: 1px dashed var(--line); padding: 8px 0; font-size: 14px; line-height: 1.4; }
+  .entry time { color: var(--muted); font-size: 12px; display: block; }
+  .log { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+  .say { padding: 7px 10px; border-radius: 12px; max-width: 88%; font-size: 14px; line-height: 1.35; }
+  .say.me { align-self: flex-end; background: #e2ecd6; } .say.them { align-self: flex-start; background: #fff; border: 1px solid var(--line); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  input[type=text], select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; flex: 1; min-width: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(47,36,26,.92); color: #fbf5e8; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90%; display: none; z-index: 20; }
+  .modal { position: fixed; inset: 0; background: rgba(20,24,18,.6); display: none; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
+  .modal.open { display: flex; }
+  .card { background: var(--paper); border-radius: 18px; padding: 22px; max-width: 520px; width: 100%; max-height: 86vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .card h1 { font-family: Georgia, serif; margin: 0 0 6px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--paper2); border: 1px solid var(--line); margin: 2px 2px 0 0; }
+  canvas.map { width: 100%; background: #f6efdd; border-radius: 12px; border: 1px solid var(--line); }
+  table.dbg { border-collapse: collapse; font-size: 11px; } table.dbg td, table.dbg th { border: 1px solid var(--line); padding: 2px 4px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="The village of Little Wending"></canvas>
+<div class="bar">
+  <span class="chip" id="clock">…</span>
+  <span class="chip" id="weather"></span>
+  <span class="chip" id="money"></span>
+  <span class="spacer"></span>
+  <button class="chip" id="bJournal">📓<span class="lbl"> Journal</span></button>
+  <button class="chip" id="bPeople">👥<span class="lbl"> People</span></button>
+  <button class="chip" id="bLeave">🚌<span class="lbl"> Leave</span></button>
+  <button class="chip" id="bSound" title="Ambient sound">🔈</button>
+</div>
+<aside class="sheet" id="sheet" aria-live="polite"></aside>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="card" id="card"></div></div>
+<script type="module" src="/src/client/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+name: Build, test and deploy to gh-pages
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - name: Publish dist to gh-pages
+        run: |
+          cd dist && touch .nojekyll
+          git init -q -b gh-pages && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "deploy ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
